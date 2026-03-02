@@ -1,0 +1,12 @@
+{
+  "name": "aeo-audit",
+  "version": "1.0.0",
+  "description": "AI-readiness audit tool for websites — checks schema.org, meta tags, content structure, and generates AEO scores",
+  "type": "module",
+  "scripts": {
+    "audit": "bun run src/cli.ts"
+  },
+  "dependencies": {
+    "node-html-parser": "^6.1.13"
+  }
+}
