@@ -123,7 +123,7 @@ export function generateReport(result: AuditResult): string {
 
 **URL:** ${result.url}${result.finalUrl !== result.url ? `\n**Endelig URL:** ${result.finalUrl}` : ""}
 **Dato:** ${result.timestamp}
-**Verktøy:** Synlig Digital AEO Audit v1.1
+**Verktøy:** Synlig AEO Audit v1.1
 
 ---
 
@@ -250,7 +250,7 @@ ${lowPriority.length > 0 ? lowPriority.map(r => `- ${r}`).join("\n") : "✅ Inge
 
 ## Om denne rapporten
 
-Denne rapporten er generert av **Synlig Digital** sitt AEO (Answer Engine Optimization) audit-verktøy. Vi analyserer hvordan nettsiden din fremstår for AI-assistenter som ChatGPT, Perplexity, Google AI Overviews og Claude.
+Denne rapporten er generert av **Synlig** sitt AEO (Answer Engine Optimization) audit-verktøy. Vi analyserer hvordan nettsiden din fremstår for AI-assistenter som ChatGPT, Perplexity, Google AI Overviews og Claude.
 
 **Scoring-modell:**
 - **Strukturerte data (25p):** Schema.org/JSON-LD markup, bransjetype, rating, FAQ

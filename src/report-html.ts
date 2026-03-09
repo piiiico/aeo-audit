@@ -333,13 +333,13 @@ ${trackingPixel}
 
 <header class="header">
   <div class="header-inner">
-    <div class="logo">Generert av <span>Synlig Digital</span> — AI-synlighet for norske bedrifter</div>
+    <div class="logo">Generert av <span>Synlig</span> — AI-synlighet for norske bedrifter</div>
     <h1>AI-Synlighetsrapport</h1>
     <div class="subtitle">${companyName}</div>
     <div class="meta-row">
       <div class="meta-item">🌐 <strong>${result.url}</strong></div>
       <div class="meta-item">📅 <strong>${result.timestamp}</strong></div>
-      <div class="meta-item">🔬 <strong>Synlig Digital AEO Audit v1.0</strong></div>
+      <div class="meta-item">🔬 <strong>Synlig AEO Audit v1.0</strong></div>
     </div>
   </div>
 </header>
@@ -530,7 +530,7 @@ ${trackingPixel}
   <!-- CTA -->
   <div class="cta-card">
     <h2>Klar for å øke AI-synligheten?</h2>
-    <p>Synlig Digital hjelper norske bedrifter med å bli anbefalte av ChatGPT, Perplexity og Google AI Overviews. Ta kontakt for en uforpliktende prat.</p>
+    <p>Synlig hjelper norske bedrifter med å bli anbefalte av ChatGPT, Perplexity og Google AI Overviews. Ta kontakt for en uforpliktende prat.</p>
     <a href="mailto:hei@synligdigital.no?subject=AEO-rapport for ${encodeURIComponent(companyName)}" class="btn">📧 Ta kontakt</a><br>
     <a href="https://synligdigital.no" class="btn-secondary">Les mer om AEO →</a>
   </div>
@@ -540,7 +540,7 @@ ${trackingPixel}
     <div class="card-header">
       <div class="card-title">📋 Om denne rapporten</div>
     </div>
-    <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px">Rapporten er generert av Synlig Digital sitt AEO (Answer Engine Optimization) audit-verktøy. Vi analyserer hvordan nettsiden fremstår for AI-assistenter som ChatGPT, Perplexity, Google AI Overviews og Claude.</p>
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px">Rapporten er generert av Synlig sitt AEO (Answer Engine Optimization) audit-verktøy. Vi analyserer hvordan nettsiden fremstår for AI-assistenter som ChatGPT, Perplexity, Google AI Overviews og Claude.</p>
     <table class="check-table">
       <tr><td>Strukturerte data</td><td class="val">25p — Schema.org/JSON-LD markup, bransjetype, rating, FAQ</td></tr>
       <tr><td>Meta & SEO</td><td class="val">15p — Titler, beskrivelser, OpenGraph, teknisk SEO-grunnlag</td></tr>
@@ -554,7 +554,7 @@ ${trackingPixel}
 
 <footer class="footer">
   <div class="container">
-    <strong>Synlig Digital</strong> — AI-synlighet for norske bedrifter<br>
+    <strong>Synlig</strong> — AI-synlighet for norske bedrifter<br>
     <a href="mailto:hei@synligdigital.no">hei@synligdigital.no</a> · <a href="https://synligdigital.no">synligdigital.no</a>
     <br><br>
     <span style="font-size:12px">Denne rapporten er konfidensiell og generert spesifikt for ${companyName}. Ikke del den offentlig.</span>
