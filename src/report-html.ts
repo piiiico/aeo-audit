@@ -71,7 +71,7 @@ export function generateHtmlReport(
   result: AuditResult,
   options: HtmlReportOptions = {}
 ): string {
-  const { schema, meta, content, technical, aiSignals } = result;
+  const { schema, meta, content, technical, aiSignals, diagnosis } = result;
   const companyName = options.companyName || new URL(result.finalUrl).hostname.replace(/^www\./, "");
   const hash = options.hash || "";
   const trackingPixel = hash
@@ -491,6 +491,7 @@ ${trackingPixel}
       <tr><td>robots.txt</td><td>${technical.hasRobotsTxt ? statusIcon(true) + (technical.robotsTxtAllowsCrawl ? " Tillater crawling" : " ⚠ Blokkerer!") : "ℹ Ikke funnet (OK)"}</td></tr>
       <tr><td>sitemap.xml</td><td>${technical.hasSitemapXml ? statusIcon(true) + " " + technical.sitemapUrlCount + " URLer" : statusIcon(false) + " Mangler"}</td></tr>
       <tr><td>llms.txt (AI-veiledning)</td><td>${technical.hasLlmsTxt ? statusIcon(true) + " Funnet!" : statusIcon(false) + " Mangler"}</td></tr>
+      <tr><td>CF Markdown for Agents</td><td>${technical.hasMarkdownForAgents ? statusIcon(true) + " Aktivert" : technical.isCloudflareSite ? '<span class="icon-warn">⚠</span> Cloudflare funnet, ikke aktivert' : "ℹ Ikke Cloudflare"}</td></tr>
       <tr><td>Komprimering (gzip/br)</td><td>${statusIcon(technical.compressedResponse)}</td></tr>
       <tr><td>Mobiloptimalisert</td><td>${statusIcon(technical.isResponsive)}</td></tr>
     </table>
@@ -515,6 +516,40 @@ ${trackingPixel}
     </table>
   </div>
 
+  ${diagnosis && diagnosis.queriesAnalyzed.length > 0 ? `
+  <!-- DIAGNOSIS: WHY NOT MENTIONED -->
+  <div class="card" style="border-left: 4px solid ${diagnosis.notMentionedCount >= diagnosis.queriesAnalyzed.length * 0.7 ? "var(--red)" : diagnosis.notMentionedCount > 0 ? "var(--yellow)" : "var(--green)"}">
+    <div class="card-header">
+      <div class="card-title">🔍 Diagnose: Kvifor er du ikkje nemnt?</div>
+      <div class="score-chip" style="color:${diagnosis.notMentionedCount >= diagnosis.queriesAnalyzed.length * 0.5 ? "var(--red)" : "var(--yellow)"}">${diagnosis.notMentionedCount}/${diagnosis.queriesAnalyzed.length} ikkje nemnt</div>
+    </div>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
+      For ${diagnosis.businessTypeLabel.toLowerCase()}ar i ${diagnosis.city ?? "din by"} — dette er spørsmål AI-assistentar faktisk svarar på. Her er kvifor du ikkje dukkar opp.
+    </p>
+    <table class="check-table" style="margin-bottom:16px">
+      <tr style="font-weight:600"><td>AI-spørsmål</td><td style="width:80px">Status</td><td style="width:70px">Impact</td></tr>
+      ${diagnosis.queriesAnalyzed.map(q => `
+      <tr>
+        <td style="font-style:italic;color:var(--text-muted)">«${q.question}»</td>
+        <td>${q.status === "not_mentioned" ? '<span class="icon-fail">✗ Ikkje nemnt</span>' : q.status === "weak" ? '<span class="icon-warn">⚠ Svak</span>' : '<span class="icon-ok">✓ OK</span>'}</td>
+        <td><span style="font-size:11px;background:${q.impact === "high" ? "#fee2e2" : q.impact === "medium" ? "#fef9c3" : "#f1f5f9"};color:${q.impact === "high" ? "#dc2626" : q.impact === "medium" ? "#92400e" : "#64748b"};padding:2px 6px;border-radius:4px">${q.impact === "high" ? "Høg" : q.impact === "medium" ? "Medium" : "Lav"}</span></td>
+      </tr>
+      ${q.status !== "ok" ? `
+      <tr>
+        <td colspan="3" style="padding-left:16px;padding-bottom:8px">
+          ${q.reasons.slice(0, 1).map(r => `<div style="font-size:12px;color:#dc2626;margin-bottom:4px">▸ ${r}</div>`).join("")}
+          ${q.actions.slice(0, 1).map(a => `<div style="font-size:12px;color:var(--text-muted)">→ ${a}</div>`).join("")}
+        </td>
+      </tr>` : ""}
+      `).join("")}
+    </table>
+    ${diagnosis.quickWins.length > 0 ? `
+    <div class="section-title">🚀 Raskaste tiltak</div>
+    <ul class="issue-list">
+      ${diagnosis.quickWins.map(w => `<li>${w}</li>`).join("")}
+    </ul>` : ""}
+  </div>` : ""}
+
   ${allIssues.length > 0 ? `
   <!-- ISSUES -->
   <div class="card">
@@ -527,12 +562,19 @@ ${trackingPixel}
     </ul>
   </div>` : ""}
 
-  <!-- CTA -->
+  <!-- CTA — green Stripe-direct primary + mailto secondary + pricing anchor.
+       Baked here so newly-generated reports ship conversion-ready by default
+       (was 2-step ritual via patch-reports-stripe-cta.ts + patch-reports-pricing-anchor.ts;
+       both patch scripts now no-op on freshly-baked reports via their idempotency
+       markers — "ref=cold-report" + "Full handlingsplan fra 4 900 NOK" — and remain
+       only as backfill tools for legacy reports.) -->
   <div class="cta-card">
     <h2>Klar for å øke AI-synligheten?</h2>
     <p>Synlig hjelper norske bedrifter med å bli anbefalte av ChatGPT, Perplexity og Google AI Overviews. Ta kontakt for en uforpliktende prat.</p>
-    <a href="mailto:hei@synligdigital.no?subject=AEO-rapport for ${encodeURIComponent(companyName)}" class="btn">📧 Ta kontakt</a><br>
+    <a href="https://synligdigital.no/priser?ref=cold-report&utm_source=cold-report&utm_medium=html-report&utm_campaign=${hash}#lead-email-handlingsplan" style="display:inline-block;background:#22c55e;color:white;text-decoration:none;padding:13px 28px;border-radius:8px;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(34,197,94,.3);margin-bottom:14px">Bestill handlingsplan — 4 900 NOK →</a><br>
+    <a href="mailto:hei@synligdigital.no?subject=${encodeURIComponent(`AEO-hjelp for ${companyName} (${result.totalScore}/100)`)}&body=${encodeURIComponent(`Hei Synlig Digital,\n\nJeg har akkurat fått AEO-rapport for ${companyName} (score: ${result.totalScore}/100, karakter: ${result.grade}).\n\nJeg vil gjerne høre om hvordan dere kan hjelpe oss å forbedre AI-synligheten.\n\nMin kontaktinfo: [navn, telefon]\n\nTakk!`)}" class="btn-secondary">📧 Få hjelp med AEO →</a>
     <a href="https://synligdigital.no" class="btn-secondary">Les mer om AEO →</a>
+    <p style="font-size:13px;color:var(--text-muted);margin-top:20px;padding-top:16px;border-top:1px solid rgba(99,102,241,0.2);margin-bottom:0">Full handlingsplan fra 4 900 NOK. <a href="https://synligdigital.no/priser" style="color:var(--indigo-light);text-decoration:underline;font-weight:500">Se priser →</a></p>
   </div>
 
   <!-- METHODOLOGY -->
