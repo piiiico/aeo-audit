@@ -11,6 +11,31 @@ import type { AuditResult } from "./report";
 export interface HtmlReportOptions {
   companyName?: string;
   hash?: string;
+  /**
+   * Prospect email already known from outreach. When set, the primary CTA is
+   * rendered as a `<form>` POST to `/api/lead-capture` with `email` pre-filled
+   * as a hidden field — skipping the manual re-entry on /priser. The
+   * lead-capture handler then 302s to Stripe with `customer_email` locked,
+   * which (a) removes the 5→6 re-entry friction and (b) guarantees the
+   * abandonment-recovery email handler has the prospect's address on
+   * `checkout.session.expired`. Pass only for cold-report builds tied to a
+   * known recipient. Omit for PDF + sample/eksempel reports.
+   */
+  prospectEmail?: string;
+}
+
+/**
+ * Minimal HTML attribute-value escape — covers what an email address could
+ * realistically contain that would break out of a quoted attribute. Emails
+ * mostly stay within `[A-Za-z0-9._%+-@]` per RFC, but `&` and `"` would be
+ * pathological so we cover them defensively.
+ */
+function escapeAttr(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function gradeColor(grade: string): string {
@@ -74,9 +99,28 @@ export function generateHtmlReport(
   const { schema, meta, content, technical, aiSignals, diagnosis } = result;
   const companyName = options.companyName || new URL(result.finalUrl).hostname.replace(/^www\./, "");
   const hash = options.hash || "";
+  const prospectEmail = (options.prospectEmail || "").trim().toLowerCase();
+  // Slug encodes the cold-report origin in lead-capture + downstream Stripe
+  // metadata. Falls back to `outreach-direct` when no hash is known so the
+  // attribution still distinguishes "Bestill from cold-report" from /priser
+  // organic submissions.
+  const outreachSlug = hash ? `outreach-${hash}` : "outreach-direct";
   const trackingPixel = hash
     ? `<img src="https://synligdigital.no/track?h=${hash}" width="1" height="1" alt="" style="position:absolute;width:1px;height:1px;opacity:0;" />`
     : "";
+
+  // Primary CTA — when the prospect's email is known at build-time (cold
+  // outreach reports), render a form-POST that pre-fills `/api/lead-capture`.
+  // Otherwise (eksempel / self-service / unbound builds), fall back to the
+  // /priser anchor that asks the visitor to type their email manually.
+  const primaryCta = prospectEmail
+    ? `<form method="POST" action="https://synligdigital.no/api/lead-capture" style="display:inline;margin:0;padding:0">
+      <input type="hidden" name="email" value="${escapeAttr(prospectEmail)}">
+      <input type="hidden" name="tier" value="handlingsplan">
+      <input type="hidden" name="slug" value="${escapeAttr(outreachSlug)}">
+      <button type="submit" style="display:inline-block;background:#22c55e;color:white;text-decoration:none;padding:13px 28px;border-radius:8px;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(34,197,94,.3);margin-bottom:14px;border:0;cursor:pointer;font-family:inherit">Bestill handlingsplan — 4 900 NOK →</button>
+    </form><br>`
+    : `<a href="https://synligdigital.no/priser?ref=cold-report&utm_source=cold-report&utm_medium=html-report&utm_campaign=${hash}#lead-email-handlingsplan" style="display:inline-block;background:#22c55e;color:white;text-decoration:none;padding:13px 28px;border-radius:8px;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(34,197,94,.3);margin-bottom:14px">Bestill handlingsplan — 4 900 NOK →</a><br>`;
 
   // Collect all recommendations with priority classification
   const allRecs = [
@@ -189,6 +233,26 @@ export function generateHtmlReport(
   .grade-desc { color: var(--text-muted); }
   .hero-text h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
   .hero-text p { color: var(--text-muted); font-size: 14px; max-width: 500px; }
+
+  /* Top CTA — peak-attention conversion surface, positioned right after hero
+     so skim-readers see the next-step before the wall of recommendations. */
+  .top-cta {
+    background: linear-gradient(135deg, #1e3a8a 0%, #312e81 100%);
+    border: 1px solid var(--indigo);
+    border-radius: 12px;
+    padding: 22px 24px;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+  .top-cta-headline { font-size: 17px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+  .top-cta-sub { font-size: 14px; color: var(--text-muted); margin-bottom: 16px; }
+  .top-cta-secondary {
+    display: inline-block;
+    color: var(--indigo-light);
+    font-size: 13px;
+    text-decoration: underline;
+    margin-top: 2px;
+  }
 
   /* Cards */
   .card {
@@ -376,6 +440,17 @@ ${trackingPixel}
       <h2>${companyName}</h2>
       <p>Denne rapporten viser hvor godt ${companyName}s nettside er optimalisert for AI-assistenter som ChatGPT, Perplexity, Google AI Overviews og Claude. Jo høyere score, desto større sjanse for at AI-er anbefaler bedriften din til potensielle kunder.</p>
     </div>
+  </div>
+
+  <!-- TOP CTA — primary conversion surface at peak attention right after the
+       hero. Mirrors the bottom .cta-card action so skim-readers who never
+       reach the recommendations wall still see the next step. Lower-commitment
+       mailto rides along for cold leads who'd rather talk first. -->
+  <div class="top-cta">
+    <div class="top-cta-headline">${highRecs.length > 0 ? `${highRecs.length} høy-prioritets tiltak gjenstår` : `${result.totalScore}/100 — grunnlaget er på plass, men du kan løfte deg`}</div>
+    <div class="top-cta-sub">Vi leverer komplett handlingsplan på 5 virkedager. Faktura eller kort.</div>
+    ${primaryCta}
+    <a href="mailto:hei@synligdigital.no?subject=${encodeURIComponent(`Uforpliktende prat — ${companyName} (${result.totalScore}/100)`)}&body=${encodeURIComponent(`Hei Synlig,\n\n${companyName} fikk ${result.totalScore}/100 på AEO-rapporten. Kan vi ta en uforpliktende prat om hva som vil gi mest tilbake først?\n\nMin kontaktinfo: [navn, telefon, beste tid]\n\nMvh,`)}" class="top-cta-secondary">eller ta en uforpliktende prat →</a>
   </div>
 
   <!-- COMPONENT SCORES -->
@@ -571,7 +646,7 @@ ${trackingPixel}
   <div class="cta-card">
     <h2>Klar for å øke AI-synligheten?</h2>
     <p>Synlig hjelper norske bedrifter med å bli anbefalte av ChatGPT, Perplexity og Google AI Overviews. Ta kontakt for en uforpliktende prat.</p>
-    <a href="https://synligdigital.no/priser?ref=cold-report&utm_source=cold-report&utm_medium=html-report&utm_campaign=${hash}#lead-email-handlingsplan" style="display:inline-block;background:#22c55e;color:white;text-decoration:none;padding:13px 28px;border-radius:8px;font-weight:700;font-size:15px;box-shadow:0 4px 12px rgba(34,197,94,.3);margin-bottom:14px">Bestill handlingsplan — 4 900 NOK →</a><br>
+    ${primaryCta}
     <a href="mailto:hei@synligdigital.no?subject=${encodeURIComponent(`AEO-hjelp for ${companyName} (${result.totalScore}/100)`)}&body=${encodeURIComponent(`Hei Synlig Digital,\n\nJeg har akkurat fått AEO-rapport for ${companyName} (score: ${result.totalScore}/100, karakter: ${result.grade}).\n\nJeg vil gjerne høre om hvordan dere kan hjelpe oss å forbedre AI-synligheten.\n\nMin kontaktinfo: [navn, telefon]\n\nTakk!`)}" class="btn-secondary">📧 Få hjelp med AEO →</a>
     <a href="https://synligdigital.no" class="btn-secondary">Les mer om AEO →</a>
     <p style="font-size:13px;color:var(--text-muted);margin-top:20px;padding-top:16px;border-top:1px solid rgba(99,102,241,0.2);margin-bottom:0">Full handlingsplan fra 4 900 NOK. <a href="https://synligdigital.no/priser" style="color:var(--indigo-light);text-decoration:underline;font-weight:500">Se priser →</a></p>
